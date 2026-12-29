@@ -1,0 +1,811 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart Tasmik — KAFA SK Kibabaig</title>
+  <style>
+    :root {
+      --bg: #f3f6f4;
+      --card: #ffffff;
+      --ink: #16221c;
+      --muted: #5a6b62;
+      --primary: #157347;
+      --primary-ink: #ffffff;
+      --border: #d5e0da;
+      --danger: #b42318;
+      --warn: #9a5b00;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .brand h1 { margin: 0; font-size: 1.05rem; }
+    .brand small { color: var(--muted); }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    button, input, select {
+      font: inherit;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      padding: 9px 12px;
+    }
+    button {
+      background: var(--card);
+      color: var(--ink);
+      cursor: pointer;
+      font-weight: 600;
+    }
+    button.primary {
+      background: var(--primary);
+      color: var(--primary-ink);
+      border-color: var(--primary);
+    }
+    button.danger { color: var(--danger); border-color: #f3c6c2; }
+    button.warn { color: var(--warn); border-color: #f0d7a7; }
+    main { max-width: 980px; margin: 16px auto; padding: 0 14px 56px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 10px;
+    }
+    label { display: flex; flex-direction: column; gap: 4px; font-size: 0.86rem; font-weight: 600; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+    .tab.active { background: var(--primary); color: var(--primary-ink); border-color: var(--primary); }
+    .pills { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 10px; }
+    .pill { white-space: nowrap; border-radius: 999px; padding: 6px 12px; font-size: 0.84rem; }
+    .pill.active { background: var(--primary); color: var(--primary-ink); border-color: var(--primary); }
+    table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
+    th, td { border-bottom: 1px solid var(--border); padding: 8px 6px; text-align: left; vertical-align: top; }
+    .table-wrap { overflow-x: auto; }
+    .badge {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      background: #e9f3ee;
+      color: var(--primary);
+    }
+    .badge.pending { background: #fff4e0; color: var(--warn); }
+    dialog {
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 0;
+      width: min(520px, 94vw);
+      background: var(--card);
+      color: var(--ink);
+    }
+    dialog::backdrop { background: rgba(0, 0, 0, 0.45); }
+    .modal-body { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+    .modal-footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding-top: 6px; }
+    .status { font-size: 0.85rem; color: var(--muted); white-space: pre-wrap; }
+    .row-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <h1 id="hdrSchool">KAFA SK Kibabaig</h1>
+      <small id="hdrSession">Mod Guru: Belum log masuk</small>
+    </div>
+    <div class="actions">
+      <button id="btnLogin">Log Masuk Guru</button>
+      <button id="btnLogout" style="display:none;">Log Keluar</button>
+      <button id="btnSync" class="primary">Sync Google Sheets</button>
+      <button id="btnSettings">Tetapan</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="tabs">
+      <button type="button" class="tab active" data-mode="teacher">Portal Guru</button>
+      <button type="button" class="tab" data-mode="parent">Portal Ibu Bapa</button>
+      <button type="button" class="tab" data-mode="meta">Murid &amp; Arkib (Meta)</button>
+    </div>
+
+    <div id="viewTeacher">
+      <div class="pills" id="yearPills"></div>
+
+      <section class="card">
+        <h2 style="margin:0 0 10px;font-size:1rem;" id="formTitle">Rekod Tasmik Guru</h2>
+        <form id="recordForm" class="grid">
+          <input type="hidden" name="id" />
+          <label>Tarikh <input type="date" name="date" required /></label>
+          <label>Tahun
+            <select name="year">
+              <option value="1">Tahun 1</option><option value="2">Tahun 2</option><option value="3">Tahun 3</option>
+              <option value="4">Tahun 4</option><option value="5">Tahun 5</option><option value="6" selected>Tahun 6</option>
+            </select>
+          </label>
+          <label>Guru <input type="text" name="teacher" placeholder="Nama guru" /></label>
+          <label>Nama Murid <input type="text" name="student" required list="studentList" placeholder="Nama penuh murid" /></label>
+          <label>Jenis Bacaan
+            <select name="readingType">
+              <option value="Iqra'">Iqra'</option>
+              <option value="Al-Quran">Al-Quran</option>
+            </select>
+          </label>
+          <label>Tahap Iqra' <input type="text" name="iqraLevel" placeholder="Contoh: Iqra 4" /></label>
+          <label>Muka Surat <input type="text" name="page" placeholder="Contoh: 12" /></label>
+          <label>Juzuk <input type="text" name="juzuk" placeholder="Contoh: 30" /></label>
+          <label>Surah <input type="text" name="surah" placeholder="Contoh: Al-Mulk" /></label>
+          <label>Ayat <input type="text" name="ayat" placeholder="Contoh: 1-15" /></label>
+          <label>Catatan <input type="text" name="notes" placeholder="Catatan / ulangan" /></label>
+          <div style="grid-column: 1 / -1; display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="submit" class="primary" id="btnSubmitRecord">Simpan Rekod</button>
+            <button type="button" id="btnCancelEdit" style="display:none;">Batal Edit</button>
+          </div>
+        </form>
+        <datalist id="studentList"></datalist>
+      </section>
+
+      <section class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
+          <h2 style="margin:0;font-size:1rem;">Senarai Rekod (Records)</h2>
+          <span class="status" id="statusText">Sedia.</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Tarikh</th><th>Tahun</th><th>Murid</th><th>Bacaan / Rujukan</th><th>Guru</th><th>Status</th><th>Tindakan</th>
+              </tr>
+            </thead>
+            <tbody id="recordsBody"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <div id="viewParent" style="display:none;">
+      <section class="card">
+        <h2 style="margin:0 0 10px;font-size:1rem;">Semak Rekod Anak (Ibu Bapa)</h2>
+        <form id="parentLookupForm" class="grid">
+          <label>Nama Penuh Murid <input type="text" id="parentLookupName" required placeholder="Padanan nama tepat" /></label>
+          <label>Tahun
+            <select id="parentLookupYear">
+              <option value="">Semua</option>
+              <option value="1">1</option><option value="2">2</option><option value="3">3</option>
+              <option value="4">4</option><option value="5">5</option><option value="6">6</option>
+            </select>
+          </label>
+          <div style="align-self:end;">
+            <button type="submit" class="primary">Cari Rekod</button>
+          </div>
+        </form>
+        <div class="table-wrap" style="margin-top:12px;">
+          <table>
+            <thead>
+              <tr><th>Tarikh</th><th>Tahun</th><th>Murid</th><th>Bacaan</th><th>Iqra'</th><th>Surah</th><th>Status</th><th>Catatan</th></tr>
+            </thead>
+            <tbody id="parentRecordsBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2 style="margin:0 0 10px;font-size:1rem;">Rekod Tasmik di Rumah (+5 Home XP)</h2>
+        <form id="parentHomeForm" class="grid">
+          <label>Tarikh <input type="date" name="date" required /></label>
+          <label>Tahun
+            <select name="year">
+              <option value="1">1</option><option value="2">2</option><option value="3">3</option>
+              <option value="4">4</option><option value="5">5</option><option value="6" selected>6</option>
+            </select>
+          </label>
+          <label>Nama Murid <input type="text" name="student" required /></label>
+          <label>Jenis Bacaan
+            <select name="readingType">
+              <option value="Iqra'">Iqra'</option>
+              <option value="Al-Quran">Al-Quran</option>
+            </select>
+          </label>
+          <label>Tahap Iqra' <input type="text" name="iqraLevel" /></label>
+          <label>Muka Surat <input type="text" name="page" /></label>
+          <label>Juzuk <input type="text" name="juzuk" /></label>
+          <label>Surah <input type="text" name="surah" /></label>
+          <label>Ayat <input type="text" name="ayat" /></label>
+          <label>Catatan <input type="text" name="notes" placeholder="Tasmik di rumah" /></label>
+          <div style="grid-column: 1 / -1;">
+            <button type="submit" class="primary">Hantar Rekod Rumah</button>
+          </div>
+        </form>
+        <p class="status" id="parentStatus"></p>
+      </section>
+    </div>
+
+    <div id="viewMeta" style="display:none;">
+      <section class="card">
+        <h2 style="margin:0 0 10px;font-size:1rem;">Senarai Murid Aktif &amp; Arkib (Meta)</h2>
+        <form id="archiveForm" class="grid" style="margin-bottom:12px;">
+          <label>Tahun
+            <select id="archiveYear">
+              <option value="1">1</option><option value="2">2</option><option value="3">3</option>
+              <option value="4">4</option><option value="5">5</option><option value="6">6</option>
+            </select>
+          </label>
+          <label>Nama Murid untuk Diarkibkan <input type="text" id="archiveStudentName" required /></label>
+          <div style="align-self:end;">
+            <button type="submit" class="warn">Arkibkan Murid</button>
+          </div>
+        </form>
+        <div class="grid">
+          <div>
+            <h3 style="margin:0 0 6px;font-size:0.92rem;">Murid Aktif (mengikut Tahun)</h3>
+            <div id="metaStudentsBox" class="status"></div>
+          </div>
+          <div>
+            <h3 style="margin:0 0 6px;font-size:0.92rem;">Murid Diarkibkan</h3>
+            <div id="metaArchivedBox" class="status"></div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <dialog id="settingsDialog">
+    <form method="dialog" class="modal-body" id="settingsForm">
+      <h3 style="margin:0;">Tetapan Sekolah &amp; Google Sheets</h3>
+      <label>Nama Sekolah <input type="text" id="cfgSchool" required /></label>
+      <label>Google Apps Script Web App URL
+        <input type="url" id="cfgUrl" required placeholder="https://script.google.com/macros/s/.../exec" />
+      </label>
+      <label>PIN Guru untuk Padam Rekod (Pilihan, tempatan)
+        <input type="password" id="cfgPin" placeholder="Contoh: 1234" />
+      </label>
+      <div class="modal-footer">
+        <button type="submit" class="primary">Simpan Tetapan</button>
+        <button type="button" id="cancelSettingsBtn">Batal</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="loginDialog">
+    <form method="dialog" class="modal-body" id="loginForm">
+      <h3 style="margin:0;">Log Masuk Guru</h3>
+      <label>Kata Laluan <input type="password" id="loginPassword" required /></label>
+      <label>Kata Laluan Awal (hanya jika belum pernah ditetapkan)
+        <input type="password" id="setupPassword" placeholder="Pilihan" />
+      </label>
+      <div class="modal-footer">
+        <button type="button" id="btnOpenReset">Lupa Kata Laluan (OTP)</button>
+        <button type="submit" class="primary">Masuk</button>
+        <button type="button" id="cancelLoginBtn">Batal</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="resetDialog">
+    <div class="modal-body">
+      <h3 style="margin:0;">Reset Kata Laluan Guru (OTP)</h3>
+      <button type="button" id="btnRequestOtp">1. Hantar Kod OTP ke E-mel Penyelaras</button>
+      <form id="confirmResetForm" class="modal-body" style="padding:0;">
+        <label>Kod OTP (6 digit) <input type="text" id="resetOtp" required /></label>
+        <label>Kata Laluan Baharu (min. 4 aksara) <input type="password" id="resetNewPass" minlength="4" required /></label>
+        <div class="modal-footer">
+          <button type="submit" class="primary">2. Sahkan &amp; Reset</button>
+          <button type="button" id="cancelResetBtn">Tutup</button>
+        </div>
+      </form>
+      <div class="status" id="resetStatus"></div>
+    </div>
+  </dialog>
+
+  <script>
+    const K_CFG = "kafa_tasmik_cfg_v2";
+    const K_TOKEN = "kafa_tasmik_token_v2";
+    const K_REC = "kafa_tasmik_rec_v2";
+    const K_META = "kafa_tasmik_meta_v2";
+    const K_PENDING = "kafa_tasmik_pending_v2";
+    const DEFAULT_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbzAm12PIqnl8VB7_0PTfbS411GSkFjqauN553Q0yYGQhEtWDemBHP0xvaegGjpKeKAH/exec";
+
+    let activeMode = "teacher";
+    let activeYear = "all";
+    let cfg = load(K_CFG, { school: "KAFA SK Kibabaig", webAppUrl: DEFAULT_WEB_APP_URL, deletePin: "" });
+    if (!cfg.webAppUrl) cfg.webAppUrl = DEFAULT_WEB_APP_URL;
+    let token = sessionStorage.getItem(K_TOKEN) || "";
+    let records = load(K_REC, []);
+    let meta = load(K_META, {
+      teachers: [],
+      studentsByYear: { "1": [], "2": [], "3": [], "4": [], "5": [], "6": [] },
+      archivedStudents: [],
+      school: "KAFA SK Kibabaig"
+    });
+    let pendingOps = load(K_PENDING, []);
+
+    function load(k, fb) {
+      try { return JSON.parse(localStorage.getItem(k)) ?? fb; } catch { return fb; }
+    }
+    function save(k, v) { localStorage.setItem(k, JSON.stringify(v)); }
+    function esc(s) {
+      return String(s ?? "").replace(/[&<>"']/g, c => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[c]));
+    }
+    function setStatus(msg) { document.getElementById("statusText").textContent = msg; }
+
+    function apiUrl(params = {}) {
+      const baseUrl = (cfg.webAppUrl || DEFAULT_WEB_APP_URL).trim();
+      if (!baseUrl) throw new Error("Web App URL belum ditetapkan dalam Tetapan.");
+      const u = new URL(baseUrl);
+      Object.entries(params).forEach(([k, v]) => {
+        if (v !== undefined && v !== null && v !== "") u.searchParams.set(k, v);
+      });
+      return u.toString();
+    }
+
+    async function apiPost(payload) {
+      const url = apiUrl();
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(payload)
+      });
+      const txt = await res.text();
+      try { return JSON.parse(txt); }
+      catch { throw new Error("Respons bukan JSON: " + txt.slice(0, 180)); }
+    }
+
+    async function apiGet(params) {
+      const res = await fetch(apiUrl(params), { method: "GET" });
+      const txt = await res.text();
+      try { return JSON.parse(txt); }
+      catch { throw new Error("Respons bukan JSON: " + txt.slice(0, 180)); }
+    }
+
+    function renderHeader() {
+      document.getElementById("hdrSchool").textContent = cfg.school || meta.school || "KAFA SK Kibabaig";
+      document.getElementById("hdrSession").textContent = token
+        ? `Mod Guru: Sesi aktif (${pendingOps.length} tertunggak)`
+        : "Mod Guru: Belum log masuk";
+      document.getElementById("btnLogout").style.display = token ? "inline-block" : "none";
+    }
+
+    function renderTabs() {
+      document.querySelectorAll(".tab").forEach(b => {
+        b.classList.toggle("active", b.dataset.mode === activeMode);
+      });
+      document.getElementById("viewTeacher").style.display = activeMode === "teacher" ? "" : "none";
+      document.getElementById("viewParent").style.display = activeMode === "parent" ? "" : "none";
+      document.getElementById("viewMeta").style.display = activeMode === "meta" ? "" : "none";
+    }
+
+    function renderPills() {
+      const box = document.getElementById("yearPills");
+      const items = [["all", "Semua"], ["1", "Tahun 1"], ["2", "Tahun 2"], ["3", "Tahun 3"], ["4", "Tahun 4"], ["5", "Tahun 5"], ["6", "Tahun 6"]];
+      box.innerHTML = "";
+      items.forEach(([val, lbl]) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "pill" + (activeYear === val ? " active" : "");
+        b.textContent = lbl;
+        b.onclick = () => { activeYear = val; renderPills(); renderRecords(); };
+        box.appendChild(b);
+      });
+    }
+
+    function renderStudentDatalist() {
+      const dl = document.getElementById("studentList");
+      const byYr = meta.studentsByYear || {};
+      const names = Object.values(byYr).flat();
+      dl.innerHTML = [...new Set(names)].map(n => `<option value="${esc(n)}"></option>`).join("");
+    }
+
+    function renderRecords() {
+      const tbody = document.getElementById("recordsBody");
+      const list = activeYear === "all" ? records : records.filter(r => String(r.year) === activeYear);
+      if (!list.length) {
+        tbody.innerHTML = `<tr><td colspan="7">Tiada rekod.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = "";
+      list.forEach(r => {
+        const isPending = r.status === "pending";
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td>${esc(r.date)}</td>
+          <td>${esc(r.year)}</td>
+          <td>${esc(r.student)}</td>
+          <td>${esc(r.readingType)} ${esc(r.iqraLevel || r.surah || "")} ${r.page ? "m.s." + esc(r.page) : ""}</td>
+          <td>${esc(r.teacher)}</td>
+          <td><span class="badge ${isPending ? "pending" : ""}">${esc(r.status || "verified")}</span></td>
+          <td class="row-actions"></td>
+        `;
+        const act = tr.querySelector(".row-actions");
+        if (isPending && r.id) {
+          const vb = document.createElement("button");
+          vb.type = "button";
+          vb.className = "primary";
+          vb.textContent = "Sahkan";
+          vb.onclick = () => verifyRecord(r.id);
+          act.appendChild(vb);
+        }
+        const eb = document.createElement("button");
+        eb.type = "button";
+        eb.textContent = "Edit";
+        eb.onclick = () => startEdit(r);
+        act.appendChild(eb);
+
+        const db = document.createElement("button");
+        db.type = "button";
+        db.className = "danger";
+        db.textContent = "Padam";
+        db.onclick = () => deleteRecord(r.id);
+        act.appendChild(db);
+
+        tbody.appendChild(tr);
+      });
+    }
+
+    function renderMetaView() {
+      const byYr = meta.studentsByYear || {};
+      const lines = ["1", "2", "3", "4", "5", "6"].map(y => {
+        const arr = byYr[y] || [];
+        return `Tahun ${y}: ${arr.length ? arr.join(", ") : "-"}`;
+      });
+      document.getElementById("metaStudentsBox").textContent = lines.join("\n");
+      const arch = meta.archivedStudents || [];
+      document.getElementById("metaArchivedBox").textContent = arch.length
+        ? arch.map(x => `${x.name} (Tahun ${x.year})`).join("\n")
+        : "Tiada murid diarkibkan.";
+    }
+
+    function startEdit(r) {
+      const f = document.getElementById("recordForm");
+      f.id.value = r.id || "";
+      f.date.value = r.date || "";
+      f.year.value = String(r.year || 6);
+      f.teacher.value = r.teacher || "";
+      f.student.value = r.student || "";
+      f.readingType.value = r.readingType || "Iqra'";
+      f.iqraLevel.value = r.iqraLevel || "";
+      f.page.value = r.page || "";
+      f.juzuk.value = r.juzuk || "";
+      f.surah.value = r.surah || "";
+      f.ayat.value = r.ayat || "";
+      f.notes.value = r.notes || "";
+      document.getElementById("formTitle").textContent = "Edit Rekod Tasmik";
+      document.getElementById("btnSubmitRecord").textContent = "Kemaskini Rekod";
+      document.getElementById("btnCancelEdit").style.display = "inline-block";
+    }
+
+    function resetForm() {
+      const f = document.getElementById("recordForm");
+      f.reset();
+      f.id.value = "";
+      f.date.valueAsDate = new Date();
+      document.getElementById("formTitle").textContent = "Rekod Tasmik Guru";
+      document.getElementById("btnSubmitRecord").textContent = "Simpan Rekod";
+      document.getElementById("btnCancelEdit").style.display = "none";
+    }
+
+    async function verifyRecord(id) {
+      if (!token) return alert("Sila log masuk guru dahulu.");
+      try {
+        const res = await apiPost({ action: "verifyHomeRecord", token, id });
+        if (!res.ok) throw new Error(res.error || "Gagal sahkan.");
+        await syncFromSheets(false);
+        setStatus("Rekod rumah disahkan.");
+      } catch (e) { setStatus("Ralat: " + e.message); }
+    }
+
+    async function deleteRecord(id) {
+      if (cfg.deletePin) {
+        const pin = prompt("Masukkan PIN Guru untuk padam rekod:");
+        if (pin !== cfg.deletePin) return alert("PIN tidak sepadan.");
+      }
+      records = records.filter(r => r.id !== id);
+      save(K_REC, records);
+      renderRecords();
+
+      if (!token) {
+        pendingOps.push({ op: "delete", id });
+        save(K_PENDING, pendingOps);
+        renderHeader();
+        setStatus("Dipadam secara tempatan (akan dihantar selepas log masuk).");
+        return;
+      }
+      try {
+        const res = await apiPost({ action: "delete", token, id });
+        if (!res.ok) throw new Error(res.error || "Gagal padam di Sheet.");
+        setStatus("Rekod dipadam dari Google Sheets.");
+      } catch (e) {
+        pendingOps.push({ op: "delete", id });
+        save(K_PENDING, pendingOps);
+        renderHeader();
+        setStatus("Ralat padam Sheet (disimpan ke barisan tertunggak): " + e.message);
+      }
+    }
+
+    async function flushPendingOps() {
+      if (!token || !pendingOps.length) return;
+      const remaining = [];
+      for (const item of pendingOps) {
+        try {
+          if (item.op === "add") {
+            const r = await apiPost({ action: "add", token, record: item.record });
+            if (!r.ok) throw new Error(r.error);
+          } else if (item.op === "update") {
+            const r = await apiPost({ action: "update", token, record: item.record });
+            if (!r.ok) throw new Error(r.error);
+          } else if (item.op === "delete") {
+            const r = await apiPost({ action: "delete", token, id: item.id });
+            if (!r.ok) throw new Error(r.error);
+          }
+        } catch {
+          remaining.push(item);
+        }
+      }
+      pendingOps = remaining;
+      save(K_PENDING, pendingOps);
+      renderHeader();
+    }
+
+    async function syncFromSheets(pushMetaFirst = true) {
+      if (!token) throw new Error("Sila log masuk guru dahulu untuk sync.");
+      await flushPendingOps();
+      if (pushMetaFirst) {
+        const nextMeta = { ...meta, school: cfg.school || "KAFA SK Kibabaig" };
+        await apiPost({ action: "saveMeta", token, meta: nextMeta });
+      }
+      const data = await apiGet({ token });
+      if (!data.ok) throw new Error(data.error || "Gagal muat data dari Sheet.");
+      records = Array.isArray(data.records) ? data.records : [];
+      if (data.meta) meta = { ...meta, ...data.meta };
+      save(K_REC, records);
+      save(K_META, meta);
+      renderHeader();
+      renderStudentDatalist();
+      renderRecords();
+      renderMetaView();
+    }
+
+    document.querySelectorAll(".tab").forEach(b => {
+      b.onclick = () => { activeMode = b.dataset.mode; renderTabs(); };
+    });
+
+    document.getElementById("btnSettings").onclick = () => {
+      document.getElementById("cfgSchool").value = cfg.school || "KAFA SK Kibabaig";
+      document.getElementById("cfgUrl").value = cfg.webAppUrl || DEFAULT_WEB_APP_URL;
+      document.getElementById("cfgPin").value = cfg.deletePin || "";
+      document.getElementById("settingsDialog").showModal();
+    };
+    document.getElementById("cancelSettingsBtn").onclick = () => document.getElementById("settingsDialog").close();
+    document.getElementById("settingsForm").onsubmit = e => {
+      e.preventDefault();
+      cfg = {
+        school: document.getElementById("cfgSchool").value.trim() || "KAFA SK Kibabaig",
+        webAppUrl: document.getElementById("cfgUrl").value.trim() || DEFAULT_WEB_APP_URL,
+        deletePin: document.getElementById("cfgPin").value.trim()
+      };
+      save(K_CFG, cfg);
+      renderHeader();
+      document.getElementById("settingsDialog").close();
+      setStatus("Tetapan disimpan.");
+    };
+
+    document.getElementById("btnLogin").onclick = () => document.getElementById("loginDialog").showModal();
+    document.getElementById("cancelLoginBtn").onclick = () => document.getElementById("loginDialog").close();
+    document.getElementById("btnLogout").onclick = () => {
+      token = "";
+      sessionStorage.removeItem(K_TOKEN);
+      renderHeader();
+      setStatus("Log keluar berjaya.");
+    };
+    document.getElementById("loginForm").onsubmit = async e => {
+      e.preventDefault();
+      const password = document.getElementById("loginPassword").value;
+      const setupPassword = document.getElementById("setupPassword").value.trim();
+      try {
+        setStatus("Mengesahkan log masuk...");
+        const payload = { action: "login", password };
+        if (setupPassword) payload.setupPassword = setupPassword;
+        const data = await apiPost(payload);
+        if (!data.ok) throw new Error(data.error || "Log masuk gagal.");
+        token = data.token;
+        sessionStorage.setItem(K_TOKEN, token);
+        document.getElementById("loginDialog").close();
+        document.getElementById("loginForm").reset();
+        await syncFromSheets(false);
+        setStatus(data.message || "Log masuk & sync berjaya.");
+      } catch (err) {
+        setStatus("Ralat log masuk: " + err.message);
+      }
+    };
+
+    document.getElementById("btnOpenReset").onclick = () => {
+      document.getElementById("loginDialog").close();
+      document.getElementById("resetStatus").textContent = "";
+      document.getElementById("resetDialog").showModal();
+    };
+    document.getElementById("cancelResetBtn").onclick = () => document.getElementById("resetDialog").close();
+    document.getElementById("btnRequestOtp").onclick = async () => {
+      try {
+        const res = await apiPost({ action: "requestReset" });
+        if (!res.ok) throw new Error(res.error);
+        document.getElementById("resetStatus").textContent = res.message || "OTP dihantar.";
+      } catch (err) {
+        document.getElementById("resetStatus").textContent = "Ralat: " + err.message;
+      }
+    };
+    document.getElementById("confirmResetForm").onsubmit = async e => {
+      e.preventDefault();
+      try {
+        const res = await apiPost({
+          action: "confirmReset",
+          otp: document.getElementById("resetOtp").value.trim(),
+          newPassword: document.getElementById("resetNewPass").value
+        });
+        if (!res.ok) throw new Error(res.error);
+        document.getElementById("resetStatus").textContent = res.message || "Kata laluan direset.";
+      } catch (err) {
+        document.getElementById("resetStatus").textContent = "Ralat: " + err.message;
+      }
+    };
+
+    document.getElementById("btnCancelEdit").onclick = resetForm;
+    document.getElementById("recordForm").onsubmit = async e => {
+      e.preventDefault();
+      const f = e.target;
+      const isEdit = Boolean(f.id.value);
+      const record = {
+        id: f.id.value || ("rec_" + Date.now()),
+        timestamp: new Date().toISOString(),
+        date: f.date.value,
+        year: Number(f.year.value || 6),
+        teacher: f.teacher.value.trim(),
+        student: f.student.value.trim(),
+        readingType: f.readingType.value,
+        iqraLevel: f.iqraLevel.value.trim(),
+        page: f.page.value.trim(),
+        juzuk: f.juzuk.value.trim(),
+        surah: f.surah.value.trim(),
+        ayat: f.ayat.value.trim(),
+        notes: f.notes.value.trim(),
+        school: cfg.school || "KAFA SK Kibabaig",
+        source: "teacher",
+        status: "verified"
+      };
+
+      if (isEdit) {
+        records = records.map(x => x.id === record.id ? record : x);
+      } else {
+        records.unshift(record);
+      }
+      save(K_REC, records);
+      renderRecords();
+      resetForm();
+
+      if (!token) {
+        pendingOps.push({ op: isEdit ? "update" : "add", record });
+        save(K_PENDING, pendingOps);
+        renderHeader();
+        setStatus("Disimpan tempatan (akan dihantar selepas log masuk guru).");
+        return;
+      }
+
+      try {
+        const res = await apiPost({ action: isEdit ? "update" : "add", token, record });
+        if (!res.ok) throw new Error(res.error || "Gagal simpan ke Sheet.");
+        setStatus("Rekod berjaya disimpan ke Google Sheets.");
+      } catch (err) {
+        pendingOps.push({ op: isEdit ? "update" : "add", record });
+        save(K_PENDING, pendingOps);
+        renderHeader();
+        setStatus("Disimpan ke barisan tertunggak: " + err.message);
+      }
+    };
+
+    document.getElementById("btnSync").onclick = async () => {
+      try {
+        setStatus("Menyelaras dengan Google Sheets...");
+        await syncFromSheets(true);
+        setStatus("Sync berjaya.");
+      } catch (err) {
+        setStatus("Ralat sync: " + err.message);
+      }
+    };
+
+    document.getElementById("parentLookupForm").onsubmit = async e => {
+      e.preventDefault();
+      const student = document.getElementById("parentLookupName").value.trim();
+      const year = document.getElementById("parentLookupYear").value;
+      const tbody = document.getElementById("parentRecordsBody");
+      try {
+        tbody.innerHTML = `<tr><td colspan="8">Memuatkan...</td></tr>`;
+        const data = await apiGet({ mode: "parent", student, year });
+        if (!data.ok) throw new Error(data.error || "Tiada rekod.");
+        const rows = data.records || [];
+        if (!rows.length) {
+          tbody.innerHTML = `<tr><td colspan="8">Tiada rekod ditemui.</td></tr>`;
+          return;
+        }
+        tbody.innerHTML = rows.map(r => `
+          <tr>
+            <td>${esc(r.date)}</td><td>${esc(r.year)}</td><td>${esc(r.student)}</td>
+            <td>${esc(r.readingType)}</td><td>${esc(r.iqraLevel)}</td><td>${esc(r.surah)}</td>
+            <td>${esc(r.status)}</td><td>${esc(r.notes)}</td>
+          </tr>
+        `).join("");
+      } catch (err) {
+        tbody.innerHTML = `<tr><td colspan="8">Ralat: ${esc(err.message)}</td></tr>`;
+      }
+    };
+
+    document.getElementById("parentHomeForm").onsubmit = async e => {
+      e.preventDefault();
+      const f = e.target;
+      const record = {
+        date: f.date.value,
+        year: Number(f.year.value || 6),
+        student: f.student.value.trim(),
+        readingType: f.readingType.value,
+        iqraLevel: f.iqraLevel.value.trim(),
+        page: f.page.value.trim(),
+        juzuk: f.juzuk.value.trim(),
+        surah: f.surah.value.trim(),
+        ayat: f.ayat.value.trim(),
+        notes: f.notes.value.trim(),
+        school: cfg.school || "KAFA SK Kibabaig"
+      };
+      try {
+        const res = await apiPost({ action: "parentAddHomeRecord", record });
+        if (!res.ok) throw new Error(res.error || "Gagal dihantar.");
+        document.getElementById("parentStatus").textContent =
+          `Dihantar (status: ${res.status || "pending"}, +${res.homeXpReward || 5} Home XP).`;
+        f.reset();
+        f.date.valueAsDate = new Date();
+      } catch (err) {
+        document.getElementById("parentStatus").textContent = "Ralat: " + err.message;
+      }
+    };
+
+    document.getElementById("archiveForm").onsubmit = async e => {
+      e.preventDefault();
+      if (!token) return alert("Sila log masuk guru dahulu.");
+      const year = document.getElementById("archiveYear").value;
+      const student = document.getElementById("archiveStudentName").value.trim();
+      try {
+        const res = await apiPost({ action: "archiveStudent", token, year, student });
+        if (!res.ok) throw new Error(res.error || "Gagal arkib.");
+        if (res.meta) { meta = { ...meta, ...res.meta }; save(K_META, meta); }
+        renderStudentDatalist();
+        renderMetaView();
+        document.getElementById("archiveStudentName").value = "";
+        setStatus("Murid diarkibkan.");
+      } catch (err) { setStatus("Ralat arkib: " + err.message); }
+    };
+
+    document.querySelectorAll('input[type="date"]').forEach(inp => { inp.valueAsDate = new Date(); });
+    renderHeader();
+    renderTabs();
+    renderPills();
+    renderStudentDatalist();
+    renderRecords();
+    renderMetaView();
+  </script>
+</body>
+</html>
